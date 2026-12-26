@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>FLIP &amp; SLASH: Gravity Relic</title>
+  <meta name="description" content="One-touch physics blade flipping &amp; slicing browser game." />
+  <meta name="theme-color" content="#1e1b2e" />
+  <script>window.__PORTAL_MODE__ = 'crazygames-full';</script>
+  <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="gameCanvas" aria-label="FLIP &amp; SLASH: Gravity Relic"></canvas>
+
+    <!-- Minimal non-blocking HUD (0.5s instant start, no PLAY gate!) -->
+    <header id="hud" class="hud" aria-live="polite">
+      <div class="hud-left">
+        <div class="pill level-pill" id="levelPill">
+          <span class="label" data-i18n="levelShort">LVL</span>
+          <span class="value" id="hudLevel">1</span><span class="muted">/20</span>
+        </div>
+        <div class="pill gold-pill" id="goldPill">
+          <span class="coin-icon" aria-hidden="true"></span>
+          <span class="value" id="hudGold">0</span>
+        </div>
+        <div class="pill score-pill" id="scorePill">
+          <span class="label" data-i18n="runLabel">RUN</span>
+          <span class="value" id="hudScore">0</span>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div id="progressWrap" class="progress-wrap" aria-hidden="true">
+          <div id="progressFill" class="progress-fill"></div>
+          <div id="progressMarker" class="progress-marker"></div>
+        </div>
+        <div id="comboBadge" class="combo-badge hidden">x1</div>
+      </div>
+
+      <div class="hud-right">
+        <button id="btnShop" class="icon-btn text-btn" type="button" title="Armory">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6"/><path d="M16 16l4 4"/><path d="M19 21l2-2"/>
+          </svg>
+          <span class="btn-label" data-i18n="blades">Blades</span>
+        </button>
+        <button id="btnLevels" class="icon-btn" type="button" aria-label="Levels" title="Levels">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>
+            <rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>
+          </svg>
+        </button>
+        <button id="btnLang" class="icon-btn lang-btn" type="button" aria-label="Language">TR</button>
+        <button id="btnMute" class="icon-btn" type="button" aria-label="Mute" title="Sound">
+          <svg id="iconSoundOn" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+          </svg>
+          <svg id="iconSoundOff" class="hidden" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+            <line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Unobtrusive first-frame floating title & hint (disappears on first tap!) -->
+    <div id="introOverlay" class="intro-overlay" aria-hidden="true">
+      <div class="intro-title">
+        <span class="title-main">FLIP &amp; SLASH</span>
+        <span class="title-sub">GRAVITY RELIC</span>
+      </div>
+      <div class="intro-hint">
+        <span class="pulse-ring"></span>
+        <span id="introHintText" data-i18n="tapToFlip">TAP / SPACE TO FLIP</span>
+      </div>
+    </div>
+
+    <!-- Trial Weapon Active Pill -->
+    <div id="trialBanner" class="trial-banner hidden">
+      <span id="trialText"></span>
+    </div>
+
+    <!-- Gravity Flip Active Indicator -->
+    <div id="gravityBanner" class="gravity-banner hidden">
+      <span data-i18n="gravityFlipped">▲ GRAVITY FLIPPED</span>
+    </div>
+
+    <!-- Second Chance Revive Prompt (shown near finish line, max 1/level) -->
+    <div id="reviveOverlay" class="overlay-card hidden" role="dialog" aria-modal="true">
+      <div class="card compact-card">
+        <div class="card-badge warn" data-i18n="soClose">SO CLOSE!</div>
+        <h2 data-i18n="secondChanceTitle">Second Chance</h2>
+        <p id="reviveProgressText" class="card-sub"></p>
+        <div class="countdown-bar"><div id="reviveCountdownFill" class="countdown-fill"></div></div>
+        <div class="card-actions">
+          <button id="btnReviveAd" class="btn btn-ad" type="button">
+            <span class="ad-tag">AD</span>
+            <span data-i18n="watchToRevive">Continue Here</span>
+          </button>
+          <button id="btnReviveSkip" class="btn btn-ghost" type="button" data-i18n="instantRetry">Retry (0.2s)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Level Clear Overlay (Multiplier Tower Climax) -->
+    <div id="clearOverlay" class="overlay-card hidden" role="dialog" aria-modal="true">
+      <div class="card clear-card">
+        <div id="clearMultiplierBadge" class="mult-badge">x10</div>
+        <h2 id="clearTitle" data-i18n="levelCleared">LEVEL CLEARED</h2>
+        <div class="clear-stats">
+          <div class="stat-row">
+            <span data-i18n="slicedGold">Run Gold</span>
+            <strong id="clearBaseGold">0</strong>
+          </div>
+          <div class="stat-row">
+            <span data-i18n="towerMultiplier">Multiplier</span>
+            <strong id="clearMultText">x10</strong>
+          </div>
+          <div class="stat-row total-row">
+            <span data-i18n="totalEarned">Total Earned</span>
+            <strong class="gold-text"><span class="coin-icon sm"></span><span id="clearTotalGold">0</span></strong>
+          </div>
+          <div class="stat-row best-row">
+            <span data-i18n="bestScore">Best</span>
+            <strong id="clearBestText">0</strong>
+          </div>
+        </div>
+        <div class="card-actions">
+          <button id="btnDoubleAd" class="btn btn-ad" type="button">
+            <span class="ad-tag">AD</span>
+            <span id="btnDoubleAdText" data-i18n="doubleReward">Watch Ad → x2</span>
+          </button>
+          <button id="btnNextLevel" class="btn btn-primary" type="button" data-i18n="nextLevel">NEXT LEVEL</button>
+        </div>
+        <button id="btnReplayLevel" class="btn-link" type="button" data-i18n="replayLevel">Replay</button>
+      </div>
+    </div>
+
+    <!-- Relic Chest / Rare Blade Trial (every 5 levels) -->
+    <div id="chestOverlay" class="overlay-card hidden" role="dialog" aria-modal="true">
+      <div class="card chest-card">
+        <div class="chest-emblem" aria-hidden="true">✦</div>
+        <div class="card-badge relic" data-i18n="relicChest">RELIC CHEST</div>
+        <h2 id="chestTitle" data-i18n="rareBladeUnlocked">Rare Blade Trial!</h2>
+        <p id="chestDesc" class="card-sub"></p>
+        <div class="card-actions">
+          <button id="btnChestAd" class="btn btn-ad" type="button">
+            <span class="ad-tag">AD</span>
+            <span id="btnChestAdText" data-i18n="tryRareBlade">Try Blade + Bonus</span>
+          </button>
+          <button id="btnChestClose" class="btn btn-ghost" type="button" data-i18n="skip">Skip</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Blades / Skins Drawer Modal -->
+    <div id="shopOverlay" class="overlay-card hidden" role="dialog" aria-modal="true">
+      <div class="card modal-card">
+        <div class="modal-header">
+          <div>
+            <h2 data-i18n="armoryTitle">Blade Armory</h2>
+            <p class="card-sub" data-i18n="armorySub">Each weapon has unique physics &amp; trail</p>
+          </div>
+          <div class="modal-header-right">
+            <div class="pill gold-pill"><span class="coin-icon"></span><span id="shopGold">0</span></div>
+            <button id="btnCloseShop" class="icon-btn" type="button" aria-label="Close">✕</button>
+          </div>
+        </div>
+        <div id="weaponGrid" class="weapon-grid"></div>
+      </div>
+    </div>
+
+    <!-- Levels Selector Modal -->
+    <div id="levelsOverlay" class="overlay-card hidden" role="dialog" aria-modal="true">
+      <div class="card modal-card">
+        <div class="modal-header">
+          <div>
+            <h2 data-i18n="selectLevel">Select Level</h2>
+            <p class="card-sub" data-i18n="levelCurveSub">L1–5 Basics • L6–9 Hazards • L10–20 Gravity &amp; Traps</p>
+          </div>
+          <button id="btnCloseLevels" class="icon-btn" type="button" aria-label="Close">✕</button>
+        </div>
+        <div id="levelGrid" class="level-grid"></div>
+      </div>
+    </div>
+
+    <!-- Simulated Ad Break Overlay (for standalone/mock SDK mode) -->
+    <div id="adOverlay" class="overlay-card ad-overlay hidden" role="dialog" aria-modal="true">
+      <div class="card ad-card">
+        <div class="card-badge ad-pill" id="adKindLabel">AD</div>
+        <h2 id="adTitle" data-i18n="adPlaying">Simulated Ad Break</h2>
+        <p class="card-sub" id="adSub" data-i18n="adSdkNote">Poki / CrazyGames SDK adapter active</p>
+        <div class="ad-progress"><div id="adProgressFill" class="ad-progress-fill"></div></div>
+        <div id="adTimer" class="ad-timer">2s</div>
+      </div>
+    </div>
+
+    <!-- Subtle Bottom Tip for First Couple Seconds on Mobile/Desktop -->
+    <div id="toast" class="toast hidden" role="status"></div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

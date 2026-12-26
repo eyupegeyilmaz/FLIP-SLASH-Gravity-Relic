@@ -1,0 +1,13 @@
+{
+  "name": "flip-and-slash-gravity-relic",
+  "version": "1.0.0",
+  "description": "One-touch physics blade flipping & slicing arcade web game based on the FLIP & SLASH: Gravity Relic GDD.",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node tests/sanity.test.mjs",
+    "build:portals": "node scripts/build-portals.mjs"
+  },
+  "keywords": ["html5", "game", "canvas", "one-touch", "poki", "crazygames"],
+  "license": "MIT"
+}
